@@ -1,0 +1,43 @@
+volumes:
+  dimatech_db:
+
+services:
+
+  db:
+    image: postgres:17.5
+    container_name: dimatech_db
+    restart: always
+    env_file: .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - dimatech_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "sh -c 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  init:
+    build: .
+    container_name: dimatech_init
+    restart: "no"
+    command: >
+      sh -c "alembic upgrade head && echo 'Initialization completed'"
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build: .
+    container_name: dimatech_backend
+    restart: always
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
